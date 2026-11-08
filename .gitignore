@@ -1,0 +1,13 @@
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.DS_Store
+*.pt
+.venv/
+*.pth
+*.ckpt.pt
+runs/
+results/**/checkpoints/
+figures/**/cache/
+.pytest_cache/
+milestones/milestone-2/slides/record_maze0.npz
