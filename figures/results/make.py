@@ -58,12 +58,15 @@ def accuracy(models):
             ax.text(0.8, y, "still training", va="center", color=MUTED, style="italic")
         else:
             ax.barh(y, 100 * v, height=0.62, color=COL[m["family"]])
-            ax.text(100 * v + 1, y, "%.1f %%" % (100 * v), va="center", weight="bold", fontsize=19)
+            inside = v > 0.2
+            ax.text(100 * v + (-1 if inside else 1), y, "%.1f %%" % (100 * v), va="center", weight="bold",
+                    fontsize=19, ha="right" if inside else "left",
+                    color="white" if inside and m["family"] == "CF-A" else INK)
         p = num(m["paper_board_match"])
         if p:
             ax.plot([100 * p] * 2, [y - 0.36, y + 0.36], color=INK, lw=2.5)
-            ax.text(100 * p + 1, y, "published: %.1f %%" % (100 * p), va="center")
-    ax.set_yticks(ys, ["%s\n%s parameters" % (m["model"], format(int(m["stored_parameters"]), ","))
+            ax.text(100 * p + 1, y, "paper: %.1f %%" % (100 * p), va="center")
+    ax.set_yticks(ys, ["%s\n%s stored parameters" % (m["model"], format(int(m["stored_parameters"]), ","))
                        for m in models])
     ax.tick_params(axis="y", length=0)
     ax.invert_yaxis()
@@ -74,18 +77,18 @@ def accuracy(models):
 
 
 def curves(rows):
-    fig, axes = canvas("CF-A learns late, big WONN learns early",
-                       "Thin: every measurement. Thick: running median over about 200 epochs. "
-                       "The two panels use different metrics.", 2, sharey=True)
+    fig, axes = canvas("Small CF-A rises late, big WONN rises early",
+                       "Thick line: running median over about 200 epochs. "
+                       "Different metrics: compare shapes, not heights.", 2, sharey=True)
     fig.subplots_adjust(left=0.08, right=0.97, top=0.75, bottom=0.12, wspace=0.1)
     for ax, key, fam, title, win in (
-            (axes[0], "cfa_val_valid_path", "CF-A", "CF-A: valid path, 100 validation mazes", 200),
-            (axes[1], "wonn_big_test_board_match", "WONN", "Big WONN: board match, 1,000 test mazes", 20)):
+            (axes[0], "cfa_val_valid_path", "CF-A", "Small CF-A (10,177 stored parameters, T = 96)\nvalid path, 100 validation mazes", 200),
+            (axes[1], "wonn_big_test_board_match", "WONN", "Big WONN (396,293 parameters, T = 24)\nboard match, 1,000 test mazes, averaged weights", 20)):
         e, v = np.array([(int(r["epoch"]), 100 * float(r["value"])) for r in rows if r["series"] == key]).T
         med = [np.median(v[max(0, i - win // 2):i + win // 2 + 1]) for i in range(len(v))]
         ax.plot(e, v, color=COL[fam], lw=0.6, alpha=0.3)
         ax.plot(e, med, color=COL[fam], lw=3)
-        ax.set_title(title, fontsize=17, loc="left", pad=10)
+        ax.set_title(title, fontsize=15, loc="left", pad=10)
         ax.set_xlabel("Epoch")
         ax.set_xlim(0, 9000)
         ax.set_xticks(range(0, 9001, 3000), ["0", "3,000", "6,000", "9,000"])
@@ -97,7 +100,7 @@ def curves(rows):
 
 def size(models):
     fig, ax = canvas("Model size against accuracy",
-                     "Stored parameters on a logarithmic scale; 1,000 test mazes, one run per maze, one seed")
+                     "Logarithmic scale; 1,000 test mazes, one run per maze, one seed")
     fig.subplots_adjust(left=0.09, right=0.95, top=0.78, bottom=0.13)
     for m in models:
         x, v = int(m["stored_parameters"]), num(m["board_match"])
@@ -105,7 +108,8 @@ def size(models):
             continue
         ax.scatter(x, 100 * v, s=260, color=COL[m["family"]], zorder=3, clip_on=False)
         ax.annotate("%s\n%s parameters, %.1f %%" % (m["model"], format(x, ","), 100 * v), (x, 100 * v),
-                    xytext=(16, 0), textcoords="offset points", va="bottom" if v == 0 else "center")
+                    xytext=(-16 if m["model"] == "Big CF-A" else 16, 0), textcoords="offset points",
+                    ha="right" if m["model"] == "Big CF-A" else "left", va="center")
     waiting = [m["model"] for m in models if num(m["board_match"]) is None]
     if waiting:
         ax.text(0.99, 0.03, "Still training: " + ", ".join(waiting), transform=ax.transAxes,
@@ -113,7 +117,8 @@ def size(models):
     ax.set_xscale("log")
     ax.set_xlim(5e3, 4e6)
     ax.set_xticks([1e4, 1e5, 1e6], ["10,000", "100,000", "1,000,000"])
-    ax.set_ylim(0, 100)
+    ax.set_ylim(-5, 100)
+    ax.set_yticks(range(0, 101, 20))
     ax.set_xlabel("Stored parameters")
     ax.set_ylabel("Board match (%)")
     ax.grid(color=GRID)
@@ -121,7 +126,7 @@ def size(models):
 
 
 def steps(rows):
-    fig, ax = canvas("CF-A solves more mazes when it runs longer",
+    fig, ax = canvas("Small CF-A solves more mazes when it runs longer",
                      "Same trained weights, only the number of steps changes; 1,000 test mazes, one seed")
     fig.subplots_adjust(left=0.09, right=0.8, top=0.78, bottom=0.13)
     T = [int(r["T"]) for r in rows]
@@ -133,7 +138,8 @@ def steps(rows):
         for t in (96, 192):
             y = v[T.index(t)]
             ax.annotate("%.1f" % y, (t, y), xytext=(0, 12 if dy > 0 else -26),
-                        textcoords="offset points", ha="center", weight="bold")
+                        textcoords="offset points", ha="center", weight="bold",
+                        bbox=dict(fc="white", ec="none", pad=1.5))
     for t, s in ((96, "used in\ntraining"), (192, "chosen on\nvalidation mazes")):
         ax.axvline(t, color=MUTED, lw=1.2, ls=":")
         ax.text(t + 3, 3, s, color=MUTED, va="bottom")
@@ -148,14 +154,14 @@ def steps(rows):
 def mazes(z):
     label = z["label"]
     ok = {k: (z[k] == label).all((1, 2)) for k in ("cfa", "wonn_big", "wonn_small")}
-    picks = [("Both solve it", ok["cfa"] & ok["wonn_big"]), ("Only CF-A\nsolves it", ok["cfa"] & ~ok["wonn_big"]),
+    picks = [("Both solve it", ok["cfa"] & ok["wonn_big"]), ("Only small CF-A\nsolves it", ok["cfa"] & ~ok["wonn_big"]),
              ("Only big WONN\nsolves it", ~ok["cfa"] & ok["wonn_big"])]
-    cols = [("label", "Reference path"), ("cfa", "CF-A\n10,177 parameters"),
+    cols = [("label", "Reference path"), ("cfa", "Small CF-A\n10,177 parameters"),
             ("wonn_big", "Big WONN\n396,293 parameters"), ("wonn_small", "Small WONN\n10,085 parameters")]
     cmap = ListedColormap(["#404040", "#F2F2F2", "#0072B2", "#D55E00", "#F0C000"])
     fig, axes = plt.subplots(3, 4, figsize=(13.333, 11.6))
-    fig.subplots_adjust(left=0.13, right=0.985, top=0.83, bottom=0.07, wspace=0.05, hspace=0.06)
-    fig.text(0.03, 0.985, "The same mazes, solved by each model", fontsize=25, weight="bold", va="top")
+    fig.subplots_adjust(left=0.145, right=0.975, top=0.83, bottom=0.07, wspace=0.05, hspace=0.06)
+    fig.text(0.03, 0.985, "What each model predicts on the same mazes", fontsize=25, weight="bold", va="top")
     fig.text(0.03, 0.935, "First test maze of each kind, in dataset order; one run per maze",
              fontsize=16, color=MUTED, va="top")
     for r, (name, sel) in enumerate(picks):
@@ -173,7 +179,7 @@ def mazes(z):
                 ax.set_title(title, fontsize=16, pad=8)
             if c == 0:
                 ax.set_ylabel("%s\n(test maze %d)" % (name, k), rotation=0, ha="right", va="center", fontsize=14)
-    fig.legend(handles=[Patch(color="#0072B2", label="correct path cell"), Patch(color="#D55E00", label="wrong extra cell"),
+    fig.legend(handles=[Patch(color="#0072B2", label="reference or correct cell"), Patch(color="#D55E00", label="wrong extra cell"),
                         Patch(color="#F0C000", label="missed path cell"), Patch(color="#404040", label="wall")],
                loc="lower center", ncol=4, frameon=False, fontsize=16)
     save(fig, "fig5_same_mazes")

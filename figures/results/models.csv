@@ -1,5 +1,5 @@
 model,family,stored_parameters,effective_parameters,board_match,board_match_vote32,paper_board_match
-CF-A,CF-A,10177,5889,0.478,,
+Small CF-A,CF-A,10177,5889,0.478,,
 Small WONN,WONN,10085,10085,0.000,0.000,
 Big CF-A,CF-A,395617,221313,,,
 Big WONN,WONN,396293,396293,0.636,0.666,0.762

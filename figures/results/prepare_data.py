@@ -53,7 +53,7 @@ def wonn_masks(model, d, n):
     torch.manual_seed(137)
     out = [model(tok[i:i + 10]) for i in range(0, n, 10)]
     out = [o[0] if isinstance(o, (tuple, list)) else o for o in out]
-    return (torch.cat(out).argmax(-1) >= 2).numpy()              # start, goal or path
+    return (torch.cat(out).argmax(-1) >= 2).numpy()              # start, goal or path as one mask
 
 
 @torch.no_grad()

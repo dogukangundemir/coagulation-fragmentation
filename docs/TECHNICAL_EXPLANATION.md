@@ -649,11 +649,11 @@ Running the trained model for twice its training steps raises board match from 0
 
 ![Learning curves of CF-A and big WONN](../figures/results/fig2_learning_curves.png)
 
-The panels show different metrics on different mazes, so compare their shapes, not their heights. CF-A stays low and unsteady for about 6,000 epochs and then improves. Big WONN improves early and then flattens; its test board match still drops sharply at single measurements (0.18 to 0.636 in the second half of training). There is no curve for small WONN, because its early training log is incomplete.
+The left panel is the small CF-A (`hid = 16`) at $T = 96$. The right panel is big WONN with its moving-average weights at $T = 24$. The metrics, mazes and model sizes differ, so compare the shapes, not the heights, and do not read the panels as a test of learning speed. CF-A stays low and unsteady for about 6,000 epochs and then improves. Big WONN improves early and then flattens; its board match still drops sharply at single measurements (0.18 to 0.636 in the second half of training). There is no curve for small WONN, because its early training log is incomplete.
 
-### The Same Mazes, Solved by Each Model
+### Predictions on the Same Mazes
 
-![Three test mazes solved by CF-A, big WONN and small WONN](../figures/results/fig5_same_mazes.png)
+![Predictions of small CF-A, big WONN and small WONN on three test mazes](../figures/results/fig5_same_mazes.png)
 
 The rows are the first test maze that both CF-A and big WONN solve, the first that only CF-A solves, and the first that only big WONN solves. In test maze 0, big WONN marks 4 wrong cells and misses 3 of 112 path cells. In test maze 4, CF-A marks 2 wrong cells and misses 1 of 116. Small WONN misses between 107 and 112 path cells in each of the three mazes.
 
