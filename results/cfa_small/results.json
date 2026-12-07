@@ -1,0 +1,351 @@
+{
+ "experiment": "CF family on Maze-hard: CFNet (cross_kernel=True) trained on 900 mazes, CF-WallAware evaluated on the 1000-maze test set",
+ "dataset": {
+  "hf_id": "sapientinc/maze-30x30-hard-1k",
+  "size": 30,
+  "n_train": 900,
+  "n_val": 100,
+  "n_test": 1000,
+  "augment": "none",
+  "splits": {
+   "train": 900,
+   "val": 100,
+   "seed": 0,
+   "test": "full test csv",
+   "note": "seeded permutation of the train csv; no dihedral augmentation anywhere (keeps the resumable checkpoint trajectory exact)"
+  },
+  "verified_by": "cf.data.maze_hard.validate_maze_hard"
+ },
+ "model": {
+  "cls": "cf.models.local_cf.CFNet",
+  "model": "CF-WallAware",
+  "params_note": "params_raw / params_effective per run: raw counts all weights, effective counts the entries with nonzero gradient on one training batch",
+  "variants": {
+   "CF-WallAware": {
+    "hid": 16,
+    "cross_kernel": true,
+    "wall_aware": true
+   }
+  }
+ },
+ "training": {
+  "epochs_planned": 9000,
+  "T_train": 96,
+  "max_minutes_per_seed": null,
+  "model_selection": "best val strict (ties: val IoU)",
+  "hyperparams": {
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "lr_schedule": "cosine decay to 0 (per step)",
+   "grad_clip_norm": 1.0,
+   "batch_size": 32,
+   "epochs": 9000,
+   "loss": "BCEWithLogits over all cells, pos_weight = neg/pos ratio of train labels",
+   "pos_weight": null,
+   "threshold": 0.5,
+   "T_train_recurrent": 8,
+   "model_selection": "best val strict (ties: val IoU)",
+   "seeds": [
+    0,
+    1,
+    2
+   ]
+  },
+  "resume": "per-seed checkpoints under <out>/checkpoints (run_id + run-fingerprint tagged): an interrupted run re-invoked with the same command resumes from the last completed epoch"
+ },
+ "T_star": {
+  "candidates": [
+   48,
+   64,
+   96,
+   128,
+   192,
+   256
+  ],
+  "rule": "argmax val strict over candidates, ties to the smaller T",
+  "per_seed": true,
+  "selected_from": "the 100-maze validation split only"
+ },
+ "accuracy_definition": {
+  "board_match": "predicted cells equal the reference solution cell-for-cell (cf.eval.metrics 'exact', the metric of the WONN reference code)",
+  "valid_path": "predicted cells form one wall-free simple start-to-goal path of the reference length (cf.eval.metrics 'strict'); on Maze-hard this is NOT equal to board match, grids admit several equally short routes",
+  "cell_iou": "|predicted AND reference| / |predicted OR reference| (cf.eval.metrics iou)",
+  "path_recall": "fraction of reference route cells predicted (cf.eval.metrics recall)",
+  "wall_hits": "number of predicted cells on a wall; 0 for CF-WallAware by construction (wall readout masked at -20)"
+ },
+ "config": {
+  "model": "CF-WallAware",
+  "seeds": [
+   0
+  ],
+  "epochs": 9000,
+  "T_train": 96,
+  "hid": 16,
+  "out": "runs/cfa_small",
+  "max_minutes_per_seed": null,
+  "T_candidates": [
+   48,
+   64,
+   96,
+   128,
+   192,
+   256
+  ],
+  "n_train": 900,
+  "n_val": 100,
+  "split_seed": 0,
+  "augment": "none"
+ },
+ "budget": {
+  "seeds_planned": [
+   0
+  ],
+  "seeds_done": [
+   0
+  ],
+  "preliminary": true,
+  "preliminary_note": "fewer than 3 seeds finished: all numbers on this page are preliminary",
+  "device": "cuda",
+  "total_seconds": 20912.357454600045,
+  "wall_minutes": 348.5392909100008,
+  "gpu_minutes": 348.5392909100008,
+  "gpu_minutes_note": "cuda minutes actually used by training and evaluation"
+ },
+ "runs": {
+  "CF-WallAware_seed0": {
+   "model": "CF-WallAware",
+   "seed": 0,
+   "status": "done",
+   "tag": "CF-WallAware_seed0",
+   "model_kw": {
+    "hid": 16,
+    "cross_kernel": true,
+    "wall_aware": true
+   },
+   "params_raw": 10177,
+   "params_effective": 5889,
+   "epochs_done": 9000,
+   "epochs_planned": 9000,
+   "stopped_early": false,
+   "best_epoch": 8035,
+   "T_train": 96,
+   "pos_weight": 6.8212505728221915,
+   "train_seconds": 20906.547600746155,
+   "T_star": 192,
+   "val_strict_by_T": {
+    "48": 0.22,
+    "64": 0.4,
+    "96": 0.56,
+    "128": 0.61,
+    "192": 0.65,
+    "256": 0.63
+   },
+   "val_sweeps": {
+    "48": {
+     "strict": 0.22,
+     "exact": 0.2,
+     "iou": 0.8687664535151961,
+     "precision": 0.8934128522525464,
+     "recall": 0.9646678583427796,
+     "covers_path": 0.4,
+     "wall_hits": 0.0,
+     "extra_cells": 14.67,
+     "missed_cells": 4.04
+    },
+    "64": {
+     "strict": 0.4,
+     "exact": 0.37,
+     "iou": 0.8946081584238448,
+     "precision": 0.9166941418615892,
+     "recall": 0.9677536525673597,
+     "covers_path": 0.62,
+     "wall_hits": 0.0,
+     "extra_cells": 11.53,
+     "missed_cells": 3.7
+    },
+    "96": {
+     "strict": 0.56,
+     "exact": 0.49,
+     "iou": 0.9161954125974477,
+     "precision": 0.9426476250914861,
+     "recall": 0.9633864212538277,
+     "covers_path": 0.67,
+     "wall_hits": 0.0,
+     "extra_cells": 7.47,
+     "missed_cells": 4.21
+    },
+    "128": {
+     "strict": 0.61,
+     "exact": 0.54,
+     "iou": 0.9228383689297301,
+     "precision": 0.9537862626481924,
+     "recall": 0.9585128457047339,
+     "covers_path": 0.65,
+     "wall_hits": 0.0,
+     "extra_cells": 5.64,
+     "missed_cells": 4.77
+    },
+    "192": {
+     "strict": 0.65,
+     "exact": 0.57,
+     "iou": 0.9233662902926797,
+     "precision": 0.9598718874507125,
+     "recall": 0.9529781108564883,
+     "covers_path": 0.64,
+     "wall_hits": 0.0,
+     "extra_cells": 4.69,
+     "missed_cells": 5.4
+    },
+    "256": {
+     "strict": 0.63,
+     "exact": 0.55,
+     "iou": 0.9213135244346645,
+     "precision": 0.9613353932461364,
+     "recall": 0.9487930022599886,
+     "covers_path": 0.61,
+     "wall_hits": 0.0,
+     "extra_cells": 4.39,
+     "missed_cells": 5.88
+    }
+   },
+   "T_train_metrics": {
+    "strict": 0.474,
+    "exact": 0.429,
+    "iou": 0.9029159461142338,
+    "precision": 0.9341736544167352,
+    "recall": 0.9578025276271985,
+    "covers_path": 0.592,
+    "wall_hits": 0.0,
+    "extra_cells": 8.322,
+    "missed_cells": 4.805
+   },
+   "T_star_metrics": {
+    "strict": 0.542,
+    "exact": 0.478,
+    "iou": 0.9015764091920357,
+    "precision": 0.9506711400354624,
+    "recall": 0.9384810021116783,
+    "covers_path": 0.565,
+    "wall_hits": 0.0,
+    "extra_cells": 5.719,
+    "missed_cells": 7.009
+   },
+   "test_sweeps": {
+    "48": {
+     "strict": 0.233,
+     "exact": 0.226,
+     "iou": 0.8614983783143864,
+     "precision": 0.8876796398644631,
+     "recall": 0.960620205935554,
+     "covers_path": 0.357,
+     "wall_hits": 0.0,
+     "extra_cells": 15.136,
+     "missed_cells": 4.478
+    },
+    "64": {
+     "strict": 0.357,
+     "exact": 0.338,
+     "iou": 0.8904873836369301,
+     "precision": 0.9125545057278374,
+     "recall": 0.9684244443092391,
+     "covers_path": 0.54,
+     "wall_hits": 0.0,
+     "extra_cells": 11.732,
+     "missed_cells": 3.596
+    },
+    "96": {
+     "strict": 0.474,
+     "exact": 0.429,
+     "iou": 0.9029159461142338,
+     "precision": 0.9341736544167352,
+     "recall": 0.9578025276271985,
+     "covers_path": 0.592,
+     "wall_hits": 0.0,
+     "extra_cells": 8.322,
+     "missed_cells": 4.805
+    },
+    "128": {
+     "strict": 0.513,
+     "exact": 0.458,
+     "iou": 0.9051027736488153,
+     "precision": 0.9433418345125205,
+     "recall": 0.9498434467537406,
+     "covers_path": 0.58,
+     "wall_hits": 0.0,
+     "extra_cells": 6.836,
+     "missed_cells": 5.712
+    },
+    "192": {
+     "strict": 0.542,
+     "exact": 0.478,
+     "iou": 0.9015764091920357,
+     "precision": 0.9506711400354624,
+     "recall": 0.9384810021116783,
+     "covers_path": 0.565,
+     "wall_hits": 0.0,
+     "extra_cells": 5.719,
+     "missed_cells": 7.009
+    },
+    "256": {
+     "strict": 0.549,
+     "exact": 0.484,
+     "iou": 0.8932470560104295,
+     "precision": 0.9525289141289939,
+     "recall": 0.9272452083216411,
+     "covers_path": 0.562,
+     "wall_hits": 0.0,
+     "extra_cells": 5.372,
+     "missed_cells": 8.293
+    }
+   }
+  }
+ },
+ "per_model": {
+  "CF-WallAware": {
+   "n_seeds": 1,
+   "seeds": [
+    0
+   ],
+   "preliminary": true,
+   "epochs_done": [
+    9000
+   ],
+   "T_star": [
+    192
+   ],
+   "train_seconds": [
+    20906.547600746155
+   ],
+   "exact_at_T_train": 0.429,
+   "exact_at_T_train_std": 0.0,
+   "exact_at_T_star": 0.478,
+   "exact_at_T_star_std": 0.0,
+   "strict_at_T_train": 0.474,
+   "strict_at_T_train_std": 0.0,
+   "strict_at_T_star": 0.542,
+   "strict_at_T_star_std": 0.0,
+   "iou_at_T_train": 0.9029159461142338,
+   "iou_at_T_train_std": 0.0,
+   "iou_at_T_star": 0.9015764091920357,
+   "iou_at_T_star_std": 0.0,
+   "recall_at_T_train": 0.9578025276271985,
+   "recall_at_T_train_std": 0.0,
+   "recall_at_T_star": 0.9384810021116783,
+   "recall_at_T_star_std": 0.0,
+   "covers_path_at_T_train": 0.592,
+   "covers_path_at_T_train_std": 0.0,
+   "covers_path_at_T_star": 0.565,
+   "covers_path_at_T_star_std": 0.0,
+   "wall_hits_at_T_train": 0.0,
+   "wall_hits_at_T_train_std": 0.0,
+   "wall_hits_at_T_star": 0.0,
+   "wall_hits_at_T_star_std": 0.0
+  }
+ },
+ "wall_time": {
+  "total_seconds": 20912.357454600045
+ },
+ "torch_version": "2.11.0+cu128",
+ "git_commit": "76b16d8",
+ "git_dirty": true
+}

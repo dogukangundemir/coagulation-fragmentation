@@ -1,0 +1,84 @@
+{
+  "run": "W1",
+  "task": "Official WONN Maze-Hard training, seed 0, batch 64 with runtime gradient checkpointing",
+  "official_repo": "WONN",
+  "official_commit": "265e15e4ec2d2fe6f1b2a3dca8faab8c804c5092",
+  "wrapper": "baselines/wonn/colab/train_bs64_ckpt.py",
+  "command": "python baselines/wonn/colab/train_bs64_ckpt.py --repo WONN --run_dir out/w1_seed0 --mem_fraction 1.0 --wall_budget_minutes 420 --wall_margin_minutes 15 --run_record out/w1_seed0/run_record.json -- --exp_name w1 --seed 0 --epochs 9000 --batchsize 64 --num_workers 0 --lr 1e-3 --grad_clip 0.0 --beta 0.995 --checkpoint_every 20 --eval_freq 10 --L 1 --T 24 --ch 128 --heads 8 --group_size 1 --gamma 0.1 --norm gn --coupling attn --output_ksize 3 --w_wall 1.0 --w_free 5.0 --w_start 2.0 --w_goal 2.0 --w_path 5.0 --amp True --amp_dtype bf16 --compile False --data_root baselines/wonn/colab/data/maze-30x30-hard-1k",
+  "config": {
+    "epochs": 9000,
+    "batchsize": 64,
+    "lr": 0.001,
+    "beta": 0.995,
+    "grad_clip": 0.0,
+    "checkpoint_every": 20,
+    "eval_freq": 10,
+    "L": 1,
+    "T": 24,
+    "ch": 128,
+    "heads": 8,
+    "group_size": 1,
+    "gamma": 0.1,
+    "norm": "gn",
+    "coupling": "attn",
+    "output_ksize": 3,
+    "w_wall": 1.0,
+    "w_free": 5.0,
+    "w_start": 2.0,
+    "w_goal": 2.0,
+    "w_path": 5.0,
+    "amp": true,
+    "amp_dtype": "bf16",
+    "compile": false,
+    "num_workers": 0,
+    "wall_budget_minutes": 420,
+    "wall_margin_minutes": 15,
+    "mem_fraction": 1.0
+  },
+  "seed": 0,
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3070 Ti, 8192 MiB",
+    "os": "Windows 11",
+    "gpu_memory_fraction": 1.0
+  },
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "python": "3.12.16",
+  "start_utc": "2026-11-29T16:20:17Z",
+  "resume_count": 7,
+  "epochs_done": 9000,
+  "dataset": {
+    "root": "baselines/wonn/colab/data/maze-30x30-hard-1k",
+    "source": "HF sapientinc/maze-30x30-hard-1k, prepared by baselines/wonn/colab/prepare_maze_hard.py",
+    "sha256": {
+      "train/all__inputs.npy": "9dc03a2752cc3e264953dc953d34130230492ab06bde1fe32dab4042ec7796a7",
+      "train/all__labels.npy": "d8bfcaa749482f72cbefd6da1e965198cfe8d33fce17b04f8110d1f41f86f615",
+      "test/all__inputs.npy": "c4f27ca5b19dd3c605908dc7db7fbc428752af41ee04fba513f20214de7475bd",
+      "test/all__labels.npy": "e0901566741d52aa5ef86a3857796a7e0e78d18f79b6c75f6a1b4055fdb51b11"
+    }
+  },
+  "equivalence_check": {
+    "report": "out/w1_seed0/equiv_bs64_ckpt_report.json",
+    "mode": "plain batch-64 fp32 (GPU, no checkpointing) vs checkpointed batch-64 fp32 (GPU), same weights/batch/noise",
+    "grad_global_rel_diff": 3.481875125402729e-08,
+    "grad_gate": 0.0001,
+    "bn_running_stats_max_abs_diff": 0.0,
+    "bn_gate": 1e-06,
+    "num_batches_tracked": [
+      1,
+      1
+    ],
+    "verdict": "PASS"
+  },
+  "deviations": [
+    "gradient checkpointing of winfree_step (memory-only, math-identical, verified in equivalence_check)",
+    "Windows num_workers 0 (official script: 4)",
+    "wrapper loop with resume + wall budget (official train.py: single shot, no resume)",
+    "checkpoint_every 20 (official script: 100)",
+    "seed 0 (official script default 137)"
+  ],
+  "train_wall_seconds_total": 131629.4198012352,
+  "last_session_wall_seconds": 33395.94159555435,
+  "last_update_utc": "2026-12-07T17:16:41Z",
+  "gpu_peak_alloc_GiB": 3.0732264518737793
+}

@@ -1,0 +1,78 @@
+=== big K=1
+Data root: data/maze-30x30-hard-1k
+Split: test
+Model path: runs/big/ema_model.pth
+Num inits per board (K): 1
+
+[Single init / k=0]
+board_acc: 0.636000
+wall_acc: 0.999997
+free_acc: 0.991837
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.980439
+path_precision: 0.967761
+path_recall: 0.980439
+path_f1: 0.974059
+
+[Energy vote by final step E_T]
+board_acc: 0.636000
+wall_acc: 0.999997
+free_acc: 0.991837
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.980439
+path_precision: 0.967761
+path_recall: 0.980439
+path_f1: 0.974059
+
+[Energy vote by path sum Σ_t E_t]
+board_acc: 0.636000
+wall_acc: 0.999997
+free_acc: 0.991837
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.980439
+path_precision: 0.967761
+path_recall: 0.980439
+path_f1: 0.974059
+exit 0
+=== big K=32
+Data root: data/maze-30x30-hard-1k
+Split: test
+Model path: runs/big/ema_model.pth
+Num inits per board (K): 32
+
+[Single init / k=0]
+board_acc: 0.632000
+wall_acc: 1.000000
+free_acc: 0.992023
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.980359
+path_precision: 0.968472
+path_recall: 0.980359
+path_f1: 0.974379
+
+[Energy vote by final step E_T]
+board_acc: 0.666000
+wall_acc: 1.000000
+free_acc: 0.992501
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.979843
+path_precision: 0.970289
+path_recall: 0.979843
+path_f1: 0.975043
+
+[Energy vote by path sum Σ_t E_t]
+board_acc: 0.643000
+wall_acc: 1.000000
+free_acc: 0.992023
+start_acc: 1.000000
+goal_acc: 1.000000
+path_acc: 0.979239
+path_precision: 0.968437
+path_recall: 0.979239
+path_f1: 0.973808
+exit 0

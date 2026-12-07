@@ -1,0 +1,8 @@
+{
+  "train_wall_seconds_total": 32863.91427850723,
+  "last_session_wall_seconds": 2717.5544652938843,
+  "epochs_done": 9000,
+  "last_update_utc": "2026-12-07T21:45:56Z",
+  "gpu_peak_alloc_GiB": 1.4977083206176758,
+  "resume_count": 2
+}
