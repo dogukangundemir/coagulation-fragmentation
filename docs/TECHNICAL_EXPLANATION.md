@@ -1,6 +1,6 @@
 # Coagulation–Fragmentation Architecture (CF-A) for 30×30 Hard Mazes: Technical Explanation
 
-This document explains the **CF-A** (`CFNet`) architecture, its underlying chemical-reaction dynamics, its exact parameter budget, its training and evaluation protocol on 30×30 hard mazes, and its comparison against the **WONN** (`MazeWinfreeNet`) baseline. Every equation, tensor shape, parameter count, and implementation detail below is taken directly from the source code.
+This document explains the **CF-A** (`CFNet`) architecture, its join-and-split dynamics, its exact parameter budget, its training and evaluation protocol on 30×30 hard mazes, and its comparison against the **WONN** (`MazeWinfreeNet`) baseline. Every equation, tensor shape, parameter count, and implementation detail below is taken directly from the source code.
 
 ---
 
@@ -50,30 +50,40 @@ The benchmark is the 30×30 Maze-hard dataset (`maze-30x30-hard-1k`), organized 
 
 ---
 
-## 2. Monomer, Dimer, Coagulation, and Fragmentation
+## 2. Single and Paired Features
+
+### Why This Method
+
+CF-A was chosen for three design reasons, before any result on these mazes existed:
+
+1. **The state cannot blow up.** The total amount in each cell is fixed once at the start, and both kinds of features stay non-negative. This holds for any number of steps. It does not prove that the model settles on a correct answer.
+2. **Decisions can be revised.** Two features can join, and a pair can split again when the surrounding cells change. The idea is that the model can commit to a path and still correct it.
+3. **One small step is repeated.** The same few weights are used at every step, so the model is small and can run for more steps at test time than in training.
+
+Section 9 shows separately what the results support.
 
 ### Plain-English Analogy
 
 Picture a box of small single Lego bricks on every open square of the maze.
 
-- A **monomer** ($A_1$) is one single brick.
-- A **dimer** ($A_2$) is one double brick made by snapping **two** single bricks together.
+- A **single feature** ($A_1$, amount $c_1$) is one single brick.
+- A **paired feature** ($A_2$, amount $c_2$) is one double brick made by snapping **two** single bricks together.
 - **Coagulation** (also called **merging**) is snapping two single bricks into one double brick.
 - **Fragmentation** (also called **splitting**) is pulling one double brick apart back into two single bricks.
 
 No matter how many times bricks snap together or come apart inside a square, **the total amount of plastic on that square never changes**: one double brick always accounts for two single bricks.
 
-In CF-A, each cell holds continuous real-valued amounts (concentrations) of monomers $c_1 \ge 0$ and dimers $c_2 \ge 0$, replicated across `hid` independent channels (for example, 16 or 104 separate "colours" of bricks that do not mix their plastic with one another).
+In CF-A, each cell holds continuous real-valued amounts (concentrations) of single features $c_1 \ge 0$ and paired features $c_2 \ge 0$, replicated across `hid` independent channels (for example, 16 or 104 separate "colours" of bricks that do not mix their plastic with one another).
 
-![Monomers, dimers, merge/split updates, and mass conservation](../figures/cfa_architecture/fig1_monomer_dimer.png)
+![Single features, paired features, merge/split updates, and mass conservation](../figures/cfa_architecture/fig1_single_paired.png)
 
 ### Reaction and Discrete-Time Equations
 
-The underlying reversible chemical reaction at each grid cell $(r, c)$ and channel $k \in \{1, \dots, \text{hid}\}$ is:
+The reversible join-and-split rule at each grid cell $(r, c)$ and channel $k \in \{1, \dots, \text{hid}\}$ is:
 
 $$2 A_1 \rightleftharpoons A_2$$
 
-At step $t$, denote the local monomer and dimer concentrations by $c_1^{(t)}$ and $c_2^{(t)}$. A neural rate network (described in Section 3) produces two unconstrained real numbers per cell and channel, $\text{raw\_merge}_t$ and $\text{raw\_split}_t$, which are turned into non-negative **merge flux** $m_t$ and **split flux** $s_t$ (`cf/models/local_cf.py`):
+At step $t$, denote the local single feature and paired feature concentrations by $c_1^{(t)}$ and $c_2^{(t)}$. A neural rate network (described in Section 3) produces two unconstrained real numbers per cell and channel, $\text{raw\_merge}_t$ and $\text{raw\_split}_t$, which are turned into non-negative **merge flux** $m_t$ and **split flux** $s_t$ (`cf/models/local_cf.py`):
 
 $$m_t = \alpha \, c_1^{(t)} \, \sigma(\text{raw\_merge}_t), \qquad \alpha = \begin{cases} \tfrac{1}{2} & \text{if } \texttt{bound\_flux=True} \text{ (default)} \\ 1 & \text{if } \texttt{bound\_flux=False} \end{cases}$$
 
@@ -89,7 +99,7 @@ $$c_1^{(t+1)} = c_1^{(t)} - 2 \tilde{m}_t + 2 \tilde{s}_t$$
 
 $$c_2^{(t+1)} = c_2^{(t)} + \tilde{m}_t - \tilde{s}_t$$
 
-Notice the stoichiometry: every unit of merge flux $\tilde{m}_t$ consumes $2$ units of monomers and creates $1$ unit of dimers; every unit of split flux $\tilde{s}_t$ consumes $1$ unit of dimers and returns $2$ units of monomers.
+Count the bricks: every unit of merge flux $\tilde{m}_t$ consumes $2$ units of single features and creates $1$ unit of paired features; every unit of split flux $\tilde{s}_t$ consumes $1$ unit of paired features and returns $2$ units of single features.
 
 ### Algebraic Proof of Exact Mass Conservation
 
@@ -118,7 +128,7 @@ Two properties follow immediately:
 
 ## 3. CF-A Architecture Step by Step
 
-CF-A (`CFNet` in `cf/models/local_cf.py`) is a **looped (weight-tied) local processor**: it encodes the maze once into an initial monomer field, repeats one shared reaction step $T$ times, and decodes the final concentrations into per-cell path logits.
+CF-A (`CFNet` in `cf/models/local_cf.py`) is a **looped (weight-tied) local processor**: it encodes the maze once into an initial single feature field, repeats one shared reaction step $T$ times, and decodes the final concentrations into per-cell path logits.
 
 ![End-to-end CF-A architecture from 30x30 maze input to predicted path](../figures/cfa_architecture/fig2_architecture.png)
 
@@ -130,7 +140,7 @@ Let $B$ be the batch size, `in_ch = 3`, grid size $(H, W) = (30, 30)$, and chann
    - A $3 \times 3$ convolution (`self.encoder = nn.Conv2d(3, hid, 3, padding=1)`) maps $x$ to `hid` channels. Because `cross_kernel_encoder=False`, the encoder keeps all 9 weights of its $3 \times 3$ kernel.
    - `F.softplus` converts the encoder output to strictly positive initial mass $M$.
    - When `wall_aware=True`, $M$ is multiplied by the walkable channel $x_{:, 0:1}$, setting $M = 0$ on every wall cell.
-   - Deterministically (`stochastic=False`, used in `forward` and `logits_at`), all initial mass starts as monomers and dimers start at zero:
+   - Deterministically (`stochastic=False`, used in `forward` and `logits_at`), all initial mass starts as single features and paired features start at zero:
      $$c_1^{(0)} = M, \qquad c_2^{(0)} = 0.$$
    - (An optional `stochastic=True` mode draws $u \sim U(0, 0.5)$ per entry and sets $c_1^{(0)} = (1 - u) M$, $c_2^{(0)} = \tfrac{1}{2} u M$, keeping the exact same conserved mass $M$.)
 
@@ -172,7 +182,7 @@ Walls are enforced cleanly in three places inside `CFNet`:
 
 A defining feature of CF-A is the separation between **local state conservation** and **spatial communication**:
 
-- **Zero mass transport:** Monomers and dimers never leave their cell. Every cell's total mass $M_{r,c,k} = c_{1,r,c,k} + 2 c_{2,r,c,k}$ is fixed for all $t \ge 0$ right after the encoder runs.
+- **Zero mass transport:** Single features and paired features never leave their cell. Every cell's total mass $M_{r,c,k} = c_{1,r,c,k} + 2 c_{2,r,c,k}$ is fixed for all $t \ge 0$ right after the encoder runs.
 - **Rate-only coupling:** Neighbouring cells influence cell $(r, c)$ exclusively through `rate_net`, which adjusts the local merge and split speeds (`raw_merge`, `raw_split`).
 - **Two-hop receptive field per step:** Each cross-masked convolution sees 1 orthogonal step (4 direct neighbours). Stacking `rate_net[0]` and `rate_net[2]` with wall gating on the intermediate activation $h$ means a single step sees along 4-connected free-cell routes of length up to 2 (including a diagonal cell only when a shared orthogonal neighbour is free; a wall blocks the route). Across $T$ steps, information can therefore propagate up to $2T$ corridor steps—which is why solving long winding 30×30 corridors requires many iterations of the shared step.
 
@@ -183,7 +193,7 @@ A defining feature of CF-A is the separation between **local state conservation*
 | Tensor | General shape | `hid = 16` | `hid = 104` | Description |
 | --- | --- | --- | --- | --- |
 | `x` | `(B, 3, 30, 30)` | `(B, 3, 30, 30)` | `(B, 3, 30, 30)` | Input channels `[walkable, start, goal]` |
-| `M`, `c1`, `c2` | `(B, hid, 30, 30)` | `(B, 16, 30, 30)` | `(B, 104, 30, 30)` | Conserved mass, monomer & dimer states |
+| `M`, `c1`, `c2` | `(B, hid, 30, 30)` | `(B, 16, 30, 30)` | `(B, 104, 30, 30)` | Conserved mass, single and paired features |
 | `[x, c1, c2]` | `(B, 3 + 2*hid, 30, 30)` | `(B, 35, 30, 30)` | `(B, 211, 30, 30)` | Input to `rate_net[0]` |
 | `h` | `(B, hid, 30, 30)` | `(B, 16, 30, 30)` | `(B, 104, 30, 30)` | Wall-gated `GELU` hidden state in `rate_net` |
 | `raw` | `(B, 2*hid, 30, 30)` | `(B, 32, 30, 30)` | `(B, 208, 30, 30)` | Output of `rate_net[2]` before `.chunk(2, dim=1)` |
@@ -290,8 +300,8 @@ Below are seven short excerpts copied verbatim from the CF codebase, followed by
 
 - **Line 102 (inside `step`):** Obtains raw fluxes `(m, s)` from `self.fluxes(x, c1, c2)`.
 - **Lines 106–110:** Defaults damping to `g = 1.0`; if `self.damping` is enabled, computes $g = \sigma(\text{damp\_logit})$ and scales both `m` and `s` before applying the update.
-- **Lines 111–112:** Updates monomer concentration: $c_1 \leftarrow c_1 - 2m + 2s$.
-- **Lines 113–114:** Updates dimer concentration: $c_2 \leftarrow c_2 + m - s$, conserving $c_1 + 2 c_2$ identically.
+- **Lines 111–112:** Updates single feature concentration: $c_1 \leftarrow c_1 - 2m + 2s$.
+- **Lines 113–114:** Updates paired feature concentration: $c_2 \leftarrow c_2 + m - s$, conserving $c_1 + 2 c_2$ identically.
 - **Line 115:** Returns the updated states together with the applied fluxes `(m, s)` and damping scalar `g` (used by `logits_at` when `record=True`).
 
 ### Snippet 5 — Readout and Shared Recurrent Rollout (`cf/models/local_cf.py`, lines 117–131)
@@ -600,7 +610,7 @@ After $T$ steps, `self.decoder` (`ThetaEmbedding(ch)` $\to$ `Conv2d(ch, 2*ch, 1)
 
 | Property | CF-A (`CFNet`) | WONN (`MazeWinfreeNet`) |
 | --- | --- | --- |
-| **State** | Non-negative real monomer and dimer concentrations $(c_1, c_2) \in \mathbb{R}_{\ge 0}^{2 \times \text{hid} \times 30 \times 30}$, initialized deterministically as $c_1^{(0)} = \text{softplus}(\text{encoder}(x))$ (zero on walls), $c_2^{(0)} = 0$. | Oscillator phases $\theta \in [-\pi, \pi]^{\text{ch} \times 30 \times 30}$ initialized with random noise $\text{wrap}(0.1\,\mathcal{N}(0, I))$, driven by static learned per-token frequencies $\omega \in \mathbb{R}^{\text{ch} \times 30 \times 30}$. |
+| **State** | Non-negative real single feature and paired feature concentrations $(c_1, c_2) \in \mathbb{R}_{\ge 0}^{2 \times \text{hid} \times 30 \times 30}$, initialized deterministically as $c_1^{(0)} = \text{softplus}(\text{encoder}(x))$ (zero on walls), $c_2^{(0)} = 0$. | Oscillator phases $\theta \in [-\pi, \pi]^{\text{ch} \times 30 \times 30}$ initialized with random noise $\text{wrap}(0.1\,\mathcal{N}(0, I))$, driven by static learned per-token frequencies $\omega \in \mathbb{R}^{\text{ch} \times 30 \times 30}$. |
 | **Conserved quantity** | Exact per-cell, per-channel mass $M = c_1 + 2 c_2$ is invariant at every step; with `bound_flux=True`, $c_1 \in [0, M]$ and $c_2 \in [0, M/2]$. | None (phases stay wrapped on $[-\pi, \pi]$; an interaction energy term `influence * field` is logged optionally when `return_es=True`, not conserved). |
 | **Neighbour interaction** | Strictly local: two stacked 4-neighbour cross-masked $3 \times 3$ convolutions (with wall gating in between) set merge/split rates; no mass crosses cell borders (receptive field $\le 2$ free-cell hops per step). | Global: `StandardAttention` (8 heads with RoPE, followed by GroupNorm and ReLU) couples all cells across the grid every step (`coupling='attn'`). |
 | **Loss** | Binary cross-entropy with logits (`BCEWithLogits`) over all 900 cells, positive-class weighted by `pos_weight = (1 - density) / density` of the train labels. | 5-class per-cell target (`wall`, `free`, `start`, `goal`, `path`; `IGNORE_INDEX = -100`) configured with class weights `w_wall=1.0`, `w_free=5.0`, `w_start=2.0`, `w_goal=2.0`, `w_path=5.0` (`run_train_maze.sh`, `data.py`). |

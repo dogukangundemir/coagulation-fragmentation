@@ -7,7 +7,7 @@ guarantees non-negativity of c1, c2.
 Shape table
 -----------
 x                  (B, 3, H, W)    input channels [walkable, start, goal]
-c1, c2             (B, hid, H, W)  monomer / cluster concentrations
+c1, c2             (B, hid, H, W)  single / paired feature amounts
 M = c1 + 2 c2      (B, hid, H, W)  conserved mass
 m, s               (B, hid, H, W)  merge / split fluxes
 h (rate-net hidden)(B, hid, H, W)

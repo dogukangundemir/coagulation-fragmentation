@@ -23,7 +23,7 @@ Nothing smaller than 14 pt is used anywhere.
 
 Figures
 -------
-fig1_monomer_dimer   monomers and dimers as Lego bricks; merging and
+fig1_single_paired   single features and paired features as Lego bricks; merging and
                      splitting; a worked example drawn in bricks:
                      before 6 blue + 1 orange, after 5 blue + 1.5
                      orange, mass 8 = 8.
@@ -34,7 +34,7 @@ fig2_architecture    the full model left to right: one real maze in,
 fig3_one_step_neighbours  one step as two stacked cross-shaped layers:
                      layer 1 reads the 4 direct neighbours, layer 2
                      their neighbours too; a wall blocks the route;
-                     no particle ever crosses a cell border; the
+                     no feature ever crosses a cell border; the
                      reach after 1, 2 and 3 steps.
 fig4_parameters      where the 10,177 parameters live, which are used
                      and which the cross shape switches off, plus the
@@ -60,7 +60,7 @@ from matplotlib.patches import (FancyBboxPatch, Rectangle, Circle,
                                 FancyArrowPatch)
 
 HERE = Path(__file__).resolve().parent
-CF_REPO_DEFAULT = HERE / ".." / ".." / ".." / "cf-families-run"
+CF_REPO_DEFAULT = HERE / ".." / ".."
 MAZE_TRACES = HERE / ".." / "cfa_maze_solving" / "cache" / "traces.npz"
 
 FIG_W, FIG_H = 13.333, 7.5                 # 16:9 canvas, inches
@@ -72,8 +72,8 @@ FS_BODY, FS_SMALL = 15, 14
 MIN_FS = 14.0                              # nothing smaller anywhere
 
 # Okabe-Ito colour-blind-safe palette, identical meaning in all figures
-C_MONO = "#0072B2"      # blue      - monomers (c1)
-C_DIMER = "#E69F00"     # orange    - dimers (c2)
+C_SINGLE = "#0072B2"      # blue      - single features (c1)
+C_PAIR = "#E69F00"     # orange    - paired features (c2)
 C_MERGE = "#009E73"     # green     - merge direction, start marker
 C_SPLIT = "#D55E00"     # vermillion- split direction
 C_GOAL = "#8E44AD"      # purple    - goal marker
@@ -96,7 +96,7 @@ def param_counts(cf_repo):
     """
     sys.path.insert(0, str(Path(cf_repo).resolve()))
     import torch
-    from cf.models.cf import CFNet
+    from cf.models.local_cf import CFNet
 
     model = CFNet(in_ch=3, hid=16, fragmentation=True, bound_flux=True,
                   wall_aware=True, cross_kernel=True)
@@ -249,7 +249,7 @@ def real_maze(ax, x0, y0, cell, wall, start=None, goal=None, path=None):
         for c in range(n):
             fc = C_WALL if wall[r, c] else C_FREE
             if path is not None and path[r, c]:
-                fc = C_MONO
+                fc = C_SINGLE
             rect(ax, x0 + c * cell, y0 + (n - 1 - r) * cell, cell, cell,
                  fc, ec="#BFBFBF", lw=0.3, check=False)
     rect(ax, x0, y0, n * cell, n * cell, "none", ec="#7A7A7A", lw=1.0,
@@ -354,45 +354,45 @@ def ascii_preview(stem, cols=140):
 # ------------------------------------------------------------------ figure 1
 
 def fig1():
-    """Monomers and dimers as Lego bricks; a worked example in bricks."""
+    """Single features and paired features as Lego bricks; a worked example in bricks."""
     fig, ax = new_fig()
     txt(ax, FIG_W / 2, 7.24,
-        "Merging and splitting never change the total mass",
+        "Merging and splitting never change the total",
         fs=FS_TITLE, weight="bold", va="top")
     txt(ax, FIG_W / 2, 6.66,
-        "2 monomers join into 1 dimer; a dimer splits back into 2",
+        "2 single features join into 1 pair; a pair splits back into 2 singles",
         fs=FS_SUB, color=C_GREY, va="top")
 
-    # ---- left: the particles and the reaction
-    txt(ax, 0.35, 6.24, "The two kinds of particle", fs=FS_HEAD,
+    # ---- left: the two kinds of feature
+    txt(ax, 0.35, 6.24, "The two kinds of feature", fs=FS_HEAD,
         weight="bold", ha="left", va="top")
-    brick(ax, 0.55, 5.00, 1.0, 0.60, C_MONO, 2)
-    brick(ax, 1.75, 5.00, 1.0, 0.60, C_MONO, 2)
-    brick(ax, 4.55, 5.00, 2.0, 0.60, C_DIMER, 4)
+    brick(ax, 0.55, 5.00, 1.0, 0.60, C_SINGLE, 2)
+    brick(ax, 1.75, 5.00, 1.0, 0.60, C_SINGLE, 2)
+    brick(ax, 4.55, 5.00, 2.0, 0.60, C_PAIR, 4)
     arrow(ax, 3.05, 5.41, 4.25, 5.41, C_MERGE, lw=3.2)
     arrow(ax, 4.25, 5.11, 3.05, 5.11, C_SPLIT, lw=3.2)
     txt(ax, 3.65, 5.63, "merge (m)", fs=FS_SMALL, color=C_MERGE,
         weight="bold")
     txt(ax, 3.65, 4.90, "split (s)", fs=FS_SMALL, color=C_SPLIT,
         weight="bold", va="top")
-    txt(ax, 1.65, 4.55, "2 monomers (c1)", fs=FS_BODY, color=C_MONO,
+    txt(ax, 1.65, 4.55, "2 singles (c1)", fs=FS_BODY, color=C_SINGLE,
         weight="bold")
-    txt(ax, 5.55, 4.55, "1 dimer (c2)", fs=FS_BODY, color="#B07800",
+    txt(ax, 5.55, 4.55, "1 pair (c2)", fs=FS_BODY, color="#B07800",
         weight="bold")
     txt(ax, 0.35, 4.05, "Like Lego bricks: snap two together or pull",
         fs=FS_BODY, ha="left")
     txt(ax, 0.35, 3.60, "one apart - the plastic never changes.",
         fs=FS_BODY, ha="left")
-    txt(ax, 0.35, 3.00, "A cell holds amounts, not whole particles: 6.0",
+    txt(ax, 0.35, 3.00, "A cell holds amounts, not whole bricks: 6.5",
         fs=FS_BODY, ha="left")
-    txt(ax, 0.35, 2.55, "monomers is fine, in 16 separate channels.",
+    txt(ax, 0.35, 2.55, "singles is fine, in 16 separate channels.",
         fs=FS_BODY, ha="left")
-    txt(ax, 0.35, 1.95, "The total mass M = c1 + 2 c2 never changes;",
+    txt(ax, 0.35, 1.95, "The total M = c1 + 2 c2 never changes;",
         fs=FS_BODY, ha="left")
     txt(ax, 0.35, 1.50, "the worked example on the right checks it.",
         fs=FS_BODY, ha="left")
-    swatch(ax, 0.35, 0.80, C_MONO, "monomer (c1)")
-    swatch(ax, 2.45, 0.80, C_DIMER, "dimer (c2)")
+    swatch(ax, 0.35, 0.80, C_SINGLE, "single (c1)")
+    swatch(ax, 2.45, 0.80, C_PAIR, "paired (c2)")
 
     # ---- right: the worked example, drawn in bricks
     txt(ax, 10.05, 6.24, "One step in one cell, one channel", fs=FS_HEAD,
@@ -400,8 +400,8 @@ def fig1():
     txt(ax, 6.95, 5.50, "before", fs=FS_SMALL, weight="bold", ha="left",
         va="center")
     for i in range(6):
-        brick(ax, 8.00 + i * 0.50, 5.35, 0.42, 0.30, C_MONO, 1)
-    brick(ax, 11.20, 5.35, 0.84, 0.30, C_DIMER, 2)
+        brick(ax, 8.00 + i * 0.50, 5.35, 0.42, 0.30, C_SINGLE, 1)
+    brick(ax, 11.20, 5.35, 0.84, 0.30, C_PAIR, 2)
     txt(ax, 10.05, 4.96, "c1 = 6.0, c2 = 1.0", fs=FS_BODY)
     arrow(ax, 10.40, 4.72, 10.40, 4.22, "#5A5A5A", lw=2.8, scale=13)
     txt(ax, 7.70, 4.47, "one step: ", fs=FS_SMALL, ha="right",
@@ -413,11 +413,11 @@ def fig1():
     txt(ax, 6.95, 3.90, "after", fs=FS_SMALL, weight="bold", ha="left",
         va="center")
     for i in range(5):
-        brick(ax, 8.00 + i * 0.50, 3.75, 0.42, 0.30, C_MONO, 1)
-    brick(ax, 10.70, 3.75, 0.84, 0.30, C_DIMER, 2)
-    brick(ax, 11.90, 3.75, 0.42, 0.30, C_DIMER, 1)
+        brick(ax, 8.00 + i * 0.50, 3.75, 0.42, 0.30, C_SINGLE, 1)
+    brick(ax, 10.70, 3.75, 0.84, 0.30, C_PAIR, 2)
+    brick(ax, 11.90, 3.75, 0.42, 0.30, C_PAIR, 1)
     txt(ax, 10.05, 3.36, "c1 = 5.0, c2 = 1.5", fs=FS_BODY)
-    txt(ax, 10.05, 2.80, "mass 8 = 8", fs=FS_HEAD, weight="bold")
+    txt(ax, 10.05, 2.80, "total 8 = 8", fs=FS_HEAD, weight="bold")
     txt(ax, 7.15, 1.95, "m = 0.5 x c1 x sigmoid - at most half of c1",
         fs=FS_SMALL, color=C_GREY, ha="left")
     txt(ax, 7.15, 1.45, "s = c2 x sigmoid - at most all of c2",
@@ -473,7 +473,7 @@ def fig2(pc, maze):
     block(1, "Encoder")
     cx = bx[1][0] + bx[1][1] / 2
     rect(ax, cx - 0.80, 4.57, 0.62, 0.72, C_FREE, ec="#9A9A9A", lw=1.0)
-    rect(ax, cx - 0.72, 5.02, 0.40, 0.13, C_MONO)
+    rect(ax, cx - 0.72, 5.02, 0.40, 0.13, C_SINGLE)
     rect(ax, cx + 0.18, 4.57, 0.62, 0.72, C_WALL, ec="#9A9A9A", lw=1.0)
     txt(ax, cx - 0.49, 4.32, "free cell", fs=FS_SMALL, va="top")
     txt(ax, cx + 0.49, 4.32, "wall", fs=FS_SMALL, va="top")
@@ -499,8 +499,8 @@ def fig2(pc, maze):
     pill(ax, cx, 2.82, "{:,} parameters".format(pc["rate_total"]), 2.02)
     box(ax, cx - 1.40, 1.62, 2.80, 0.75, "#FFFFFF", ec="#4D4D4D", lw=1.4,
         zorder=3)
-    rect(ax, cx - 0.35, 2.10, 0.70, 0.13, C_MONO)
-    rect(ax, cx - 0.35, 1.75, 0.70, 0.13, C_DIMER)
+    rect(ax, cx - 0.35, 2.10, 0.70, 0.13, C_SINGLE)
+    rect(ax, cx - 0.35, 1.75, 0.70, 0.13, C_PAIR)
     arrow(ax, cx - 0.12, 2.07, cx - 0.12, 1.86, C_MERGE, lw=2.2, scale=10)
     arrow(ax, cx + 0.12, 1.86, cx + 0.12, 2.07, C_SPLIT, lw=2.2, scale=10)
     txt(ax, cx - 0.87, 1.97, "merge", fs=FS_SMALL, color=C_MERGE,
@@ -515,8 +515,8 @@ def fig2(pc, maze):
     block(3, "Readout")
     cx = bx[3][0] + bx[3][1] / 2
     rect(ax, cx - 0.92, 4.60, 0.55, 0.70, C_FREE, ec="#9A9A9A", lw=1.0)
-    rect(ax, cx - 0.84, 5.05, 0.38, 0.10, C_MONO)
-    rect(ax, cx - 0.84, 4.88, 0.24, 0.10, C_DIMER)
+    rect(ax, cx - 0.84, 5.05, 0.38, 0.10, C_SINGLE)
+    rect(ax, cx - 0.84, 4.88, 0.24, 0.10, C_PAIR)
     arrow(ax, cx - 0.29, 4.95, cx + 0.00, 4.95, "#5A5A5A", lw=2.2,
           scale=13)
     txt(ax, cx + 0.26, 4.95, "0.93", fs=FS_BODY, weight="bold",
@@ -552,8 +552,8 @@ def fig2(pc, maze):
         weight="bold")
 
     # ---- bottom strip: colour legend + total parameter count
-    swatch(ax, 0.30, 0.25, C_MONO, "monomers (c1)")
-    swatch(ax, 2.30, 0.25, C_DIMER, "dimers (c2)")
+    swatch(ax, 0.30, 0.25, C_SINGLE, "singles (c1)")
+    swatch(ax, 2.30, 0.25, C_PAIR, "pairs (c2)")
     swatch(ax, 3.95, 0.25, C_MERGE, "merge")
     swatch(ax, 5.20, 0.25, C_SPLIT, "split")
     swatch(ax, 6.30, 0.25, C_WALL, "wall")
@@ -585,8 +585,8 @@ def _layer_cell(ax, x0, y0, cell, kind, bars):
     if bars:
         cx, cy = x0 + cell / 2, y0 + cell / 2
         bw1, bw2, bh = cell * 0.50, cell * 0.32, cell * 0.18
-        rect(ax, cx - bw1 / 2, cy + cell * 0.05, bw1, bh, C_MONO)
-        rect(ax, cx - bw2 / 2, cy - cell * 0.05 - bh, bw2, bh, C_DIMER)
+        rect(ax, cx - bw1 / 2, cy + cell * 0.05, bw1, bh, C_SINGLE)
+        rect(ax, cx - bw2 / 2, cy - cell * 0.05 - bh, bw2, bh, C_PAIR)
 
 
 def fig3():
@@ -639,14 +639,14 @@ def fig3():
                 kind, bars = "off", False
             _layer_cell(ax, g2x + c * c2, g2y + (4 - r) * c2, c2,
                         kind, bars)
-    swatch(ax, 0.45, 2.70, C_MONO, "c1")
-    swatch(ax, 1.30, 2.70, C_DIMER, "c2")
+    swatch(ax, 0.45, 2.70, C_SINGLE, "c1")
+    swatch(ax, 1.30, 2.70, C_PAIR, "c2")
     swatch(ax, 2.15, 2.70, C_WALL, "wall")
     swatch(ax, 3.15, 2.70, "#EDEDED", "not reached", ec="#CFCFCF")
     txt(ax, 0.45, 2.30, "dashed arrows: the neighbours set the speeds "
         "m and s here", fs=FS_SMALL, color=C_GREY, ha="left", va="top",
         style="italic")
-    txt(ax, 0.35, 1.55, "No monomer or dimer ever crosses a cell "
+    txt(ax, 0.35, 1.55, "No feature ever crosses a cell "
         "border -", fs=FS_BODY, ha="left")
     txt(ax, 0.35, 1.13, "the neighbours only turn the speeds m and s.",
         fs=FS_BODY, ha="left")
@@ -667,7 +667,7 @@ def fig3():
             for cc in range(n_c):
                 pos = (rr, 1 + cc)           # maze (row, col)
                 if pos in CORRIDOR:
-                    fc = C_MONO if pos in reached else C_FREE
+                    fc = C_SINGLE if pos in reached else C_FREE
                 else:
                     fc = C_WALL
                 rect(ax, xs[k] + cc * cell_r, gy0 + (n_r - 1 - rr) * cell_r,
@@ -684,7 +684,7 @@ def fig3():
                gy0 + (n_r - 1 - start_c[0] + 0.5) * cell_r, "S", C_MERGE)
         marker(ax, xs[k] + (goal_c[1] - 1 + 0.5) * cell_r,
                gy0 + (n_r - 1 - goal_c[0] + 0.5) * cell_r, "G", C_GOAL)
-    swatch(ax, 7.05, 2.95, C_MONO, "reached")
+    swatch(ax, 7.05, 2.95, C_SINGLE, "reached")
     swatch(ax, 8.45, 2.95, C_FREE, "free", ec="#BFBFBF")
     swatch(ax, 9.40, 2.95, C_WALL, "wall")
     txt(ax, 10.15, 2.40, "each step adds at most 2 cells,",
@@ -709,7 +709,7 @@ def fig4(pc):
         "the cross shape switches off the 4 diagonal weights of every "
         "3x3 filter in the rate network",
         fs=FS_SUB, color=C_GREY, va="top")
-    swatch(ax, 0.60, 6.10, C_MONO, "switched on (used)")
+    swatch(ax, 0.60, 6.10, C_SINGLE, "switched on (used)")
     swatch(ax, 3.05, 6.10, C_OFF, "switched off (never used)",
            ec="#ABABAB", hatch="////")
 
@@ -725,7 +725,7 @@ def fig4(pc):
         seg.append((key, x, w_tot, w_off))
         x += w_tot + gp
     for key, sx, w_tot, w_off in seg:
-        rect(ax, sx, bar_y, w_tot, bar_h, C_MONO)
+        rect(ax, sx, bar_y, w_tot, bar_h, C_SINGLE)
         if w_off > 0:
             rect(ax, sx + w_tot - w_off, bar_y, w_off, bar_h, C_OFF,
                  ec="#ABABAB", lw=0.7, hatch="////")
@@ -762,7 +762,7 @@ def fig4(pc):
             x_ = fx0 + c * fc_
             y_ = fy0 + (2 - r) * fc_
             if (r, c) in cross:
-                rect(ax, x_, y_, fc_, fc_, C_MONO, ec="white", lw=1.0,
+                rect(ax, x_, y_, fc_, fc_, C_SINGLE, ec="white", lw=1.0,
                      check=False)
                 txt(ax, x_ + fc_ / 2, y_ + fc_ / 2, "kept", fs=FS_SMALL,
                     color="white", weight="bold", va="center")
@@ -831,7 +831,7 @@ def main():
           "T = 192): %d path cells, start (row, col) = %s, goal = %s"
           % (int(path.sum()), start, goal))
 
-    for stem, fn in (("fig1_monomer_dimer", fig1),
+    for stem, fn in (("fig1_single_paired", fig1),
                      ("fig2_architecture", lambda: fig2(pc, (wall, start,
                                                             goal, path))),
                      ("fig3_one_step_neighbours", fig3),

@@ -23,9 +23,8 @@ are saved with Pillow, which is installed).
 
 ## What the GIFs show, in plain words (for a 10-year-old)
 
-The model is a little chemical computer. Inside every maze cell it keeps
-tiny particles that can click together in pairs (chemists call the pairs
-"dimers"; here they are the "clicked pairs"). The model looks at the maze
+Inside every maze cell the model keeps features, like small bricks, that
+can click together in pairs (the "paired features" or "clicked pairs"). The model looks at the maze
 again and again - 192 rounds of thinking - and after every round it can
 say how sure it is that a cell belongs on the path from the start to the
 goal.
@@ -90,25 +89,25 @@ path recall = 0.991 (115 of the 116 reference cells are found), 117
 predicted cells vs 116 reference cells, 2 extra cells, 1 missed cell,
 0 wall hits.
 
-Dimer amount (`c2` summed over the model's 16 channels): the largest value
+Paired feature amount (`c2` summed over the model's 16 channels): the largest value
 in any cell of either maze, at any of the 192 steps, is 6.77 (the frames
 themselves use the 0-1 probability scale; see the honest note below).
 
-## An honest note about the "clicked pairs" (dimer amount)
+## An honest note about the "clicked pairs" (paired feature amount)
 
-The dimer amount `c2` summed over the 16 channels is recorded per step in
+The paired feature amount `c2` summed over the 16 channels is recorded per step in
 `data.csv`, but the frames are coloured by the *path probability from the
-readout* instead. Reason: for this checkpoint the summed dimer amount is
+readout* instead. Reason: for this checkpoint the summed paired feature amount is
 NOT the "I am on the road" signal. On the solved maze at step 192 the mean
-summed dimer amount is 4.18 on road cells but 4.33 on free cells OFF the
+summed paired feature amount is 4.18 on road cells but 4.33 on free cells OFF the
 road (both numbers in `data.csv`). The on-road signal lives in the
 readout, which turns the full state (`c1` and `c2`) into the probability,
 and in a few single channels: on the solved maze at step 192, channel 2
-holds 0.61 dimers per road cell and less than 0.001 per off-road cell,
+holds 0.61 paired features per road cell and less than 0.001 per off-road cell,
 and channels 5 and 12 behave the same way (verified with the same forward
-pass). Colouring the frames by the summed dimer amount would have shown
+pass). Colouring the frames by the summed paired feature amount would have shown
 no contrast between road and off-road cells, so the probability colouring
-was chosen (the task allows either). All dimer numbers stay in `data.csv`.
+was chosen (the task allows either). All paired feature numbers stay in `data.csv`.
 
 ## An honest note about the GIF palette
 
@@ -148,9 +147,9 @@ One row per step (1..192) per maze; 384 rows.
 |---|---|
 | `maze`, `index` | Which maze: `solved` = index 0, `unsolved` = index 4 (test-file order). |
 | `step` | Thinking step t of 192. |
-| `c2_total` | Dimer amount in the whole maze (sum over all cells and all 16 channels). |
-| `c2_free_mean`, `c2_onpath_mean`, `c2_offpath_mean` | Mean dimer amount per cell, over walkable cells / reference-path cells / walkable cells off the path. |
-| `c2_cell_max` | Largest dimer amount in any single cell at that step. |
+| `c2_total` | Paired feature amount in the whole maze (sum over all cells and all 16 channels). |
+| `c2_free_mean`, `c2_onpath_mean`, `c2_offpath_mean` | Mean paired feature amount per cell, over walkable cells / reference-path cells / walkable cells off the path. |
+| `c2_cell_max` | Largest paired feature amount in any single cell at that step. |
 | `n_pred` | Number of cells the model calls "on the path" (probability >= 0.5). |
 | `prob_onpath_mean`, `prob_offpath_mean` | Mean path probability on / off the reference path. |
 | `recall`, `iou` | Fraction of reference cells found; intersection-over-union of predicted and reference cells. |

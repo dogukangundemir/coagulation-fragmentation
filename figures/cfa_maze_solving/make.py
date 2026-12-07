@@ -10,7 +10,7 @@ Steps
    Maze-hard TEST mazes: the FIRST maze the model solves (board match at
    T = 192) and the FIRST maze it does not solve, both in test-file order.
    For every step t = 1..192 the script records, per cell:
-     - the dimer amount c2 summed over the 16 channels;
+     - the paired feature amount c2 summed over the 16 channels;
      - the path probability from the readout.
    Only the model's own forward pass is used; reference paths come with
    the dataset labels. No BFS / shortest-path search anywhere here.
@@ -437,7 +437,7 @@ def main():
     print("data.csv written")
 
     c2_max = max(float(traces[n]["c2"].max()) for n in traces)
-    print("dimer amount (c2 summed over %d channels): max cell value over "
+    print("paired feature amount (c2 summed over %d channels): max cell value over "
           "both mazes and all %d steps = %.2f"
           % (HID, T, c2_max))
 
