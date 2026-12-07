@@ -624,6 +624,8 @@ All runs use one seed (seed 0), so there is no seed spread and small differences
 | Big CF-A, `hid = 104` | 395,617 | 221,313 | running | pending | not applicable (deterministic) |
 | WONN as published | about 396,000 | about 396,000 | 9,000 | 0.762 | 0.801 |
 
+The published WONN numbers are from Dai and Song, "Winfree Oscillatory Neural Network", NeurIPS 2026, [arXiv:2605.20922](https://arxiv.org/abs/2605.20922), Tables 3 and 14.
+
 At about 10,000 stored parameters, CF-A solves 47.8 % of the test boards exactly and small WONN solves none. Big WONN is more accurate than the small CF-A, with about 39 times as many stored parameters.
 
 ![Stored parameters against board match](../figures/results/fig3_size_accuracy.png)
@@ -653,7 +655,7 @@ The panels show different metrics on different mazes, so compare their shapes, n
 
 ![Three test mazes solved by CF-A, big WONN and small WONN](../figures/results/fig5_same_mazes.png)
 
-The rows are the first test maze that both CF-A and big WONN solve, the first that only CF-A solves, and the first that only big WONN solves. Failed boards of these two models are wrong in only a few cells, while small WONN misses most of the path.
+The rows are the first test maze that both CF-A and big WONN solve, the first that only CF-A solves, and the first that only big WONN solves. In test maze 0, big WONN marks 4 wrong cells and misses 3 of 112 path cells. In test maze 4, CF-A marks 2 wrong cells and misses 1 of 116. Small WONN misses between 107 and 112 path cells in each of the three mazes.
 
 ### Small WONN in Detail
 

@@ -5,7 +5,7 @@ are in `docs/TECHNICAL_EXPLANATION.md`, Sections 7 and 9.
 
 | Figure | Shows |
 | --- | --- |
-| `fig1_accuracy` | Board match of each model, with the published WONN result |
+| `fig1_accuracy` | Board match of each model, with the published WONN result (arXiv:2605.20922, Table 3) |
 | `fig2_learning_curves` | CF-A on validation mazes, big WONN on test mazes |
 | `fig3_size_accuracy` | Stored parameters against board match |
 | `fig4_steps` | CF-A accuracy by number of test steps |

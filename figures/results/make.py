@@ -75,7 +75,7 @@ def accuracy(models):
 
 def curves(rows):
     fig, axes = canvas("CF-A learns late, big WONN learns early",
-                       "Thin: every measurement. Thick: running median over 200 epochs. "
+                       "Thin: every measurement. Thick: running median over about 200 epochs. "
                        "The two panels use different metrics.", 2, sharey=True)
     fig.subplots_adjust(left=0.08, right=0.97, top=0.75, bottom=0.12, wspace=0.1)
     for ax, key, fam, title, win in (
