@@ -57,8 +57,8 @@ into one path probability; 0.5 or more means the cell is on the path.
 Parameter counts per block: encoder 448, rate network 9,696, readout
 33, total 10,177.
 
-Say aloud: "Read the maze once, then repeat one tiny local step almost
-two hundred times - that is the whole model."
+Say aloud: "The model repeats one tiny local step almost two hundred
+times. The maze is an input to every step."
 
 ## fig3_one_step_neighbours - one step up close
 

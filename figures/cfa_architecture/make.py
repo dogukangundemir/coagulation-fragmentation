@@ -434,7 +434,7 @@ def fig2(pc, maze):
     wall, start, goal, path = maze
     fig, ax = new_fig()
     txt(ax, FIG_W / 2, 7.24,
-        "CF-A: read the maze once, repeat one step many times",
+        "CF-A: one small step, repeated many times",
         fs=FS_TITLE, weight="bold", va="top")
 
     WIDTHS = [2.40, 2.20, 3.40, 2.20, 2.40]
@@ -519,7 +519,7 @@ def fig2(pc, maze):
     rect(ax, cx - 0.84, 4.88, 0.24, 0.10, C_PAIR)
     arrow(ax, cx - 0.29, 4.95, cx + 0.00, 4.95, "#5A5A5A", lw=2.2,
           scale=13)
-    txt(ax, cx + 0.26, 4.95, "0.93", fs=FS_BODY, weight="bold",
+    txt(ax, cx + 0.26, 4.95, "p", fs=FS_BODY, weight="bold",
         ha="left", va="center")
     txt(ax, cx, 3.85, "two amounts in", fs=FS_SMALL)
     txt(ax, cx, 3.43, "one number out", fs=FS_SMALL)

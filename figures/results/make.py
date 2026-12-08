@@ -4,7 +4,7 @@
 
 Needs models.csv, learning_curves.csv, steps.csv and mazes.npz
 (see prepare_data.py). A model without a board_match value in models.csv
-is shown as "still training".
+is shown as "training not finished".
 """
 import csv
 from pathlib import Path
@@ -55,7 +55,7 @@ def accuracy(models):
     for y, m in zip(ys, models):
         v = num(m["board_match"])
         if v is None:
-            ax.text(0.8, y, "still training", va="center", color=MUTED, style="italic")
+            ax.text(0.8, y, "training not finished", va="center", color=MUTED, style="italic")
         else:
             ax.barh(y, 100 * v, height=0.62, color=COL[m["family"]])
             inside = v > 0.2
