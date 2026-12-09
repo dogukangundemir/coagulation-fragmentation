@@ -631,12 +631,12 @@ All runs use one seed (seed 0), so there is no seed spread and small differences
 | CF-A, `hid = 16` | 10,177 | 5,889 | 9,000 | **0.478** ($T^* = 192$) | not applicable (deterministic) |
 | Small WONN, `ch = 20`, 2 heads | 10,085 | 10,085 | 9,000 | **0.000** | **0.000** (both votes) |
 | Big WONN, `ch = 128`, 8 heads | 396,293 | 396,293 | 9,000 | **0.636** | **0.666** (final energy), 0.643 (path sum) |
-| Big CF-A, `hid = 104` | 395,617 | 221,313 | training not finished | no result yet | not applicable (deterministic) |
+| Big CF-A, `hid = 104` | 395,617 | 221,313 | 9,000 | **0.529** ($T^* = 128$) | not applicable (deterministic) |
 | WONN as published | about 396,000 | about 396,000 | 9,000 | 0.762 | 0.801 |
 
 The published WONN numbers are from Dai and Song, "Winfree Oscillatory Neural Network", NeurIPS 2026, [arXiv:2605.20922](https://arxiv.org/abs/2605.20922), Tables 3 and 14.
 
-At about 10,000 stored parameters, CF-A solves 47.8 % of the test boards exactly and small WONN solves none. Big WONN is more accurate than the small CF-A, with about 39 times as many stored parameters.
+At about 10,000 stored parameters, CF-A solves 47.8 % of the test boards exactly and small WONN solves none. Big WONN is more accurate than the small CF-A, with about 39 times as many stored parameters. Big CF-A, with about as many stored parameters as big WONN, solves 52.9 % (one seed, $T^* = 128$ chosen on the validation mazes): more than the small CF-A, less than big WONN.
 
 ![Stored parameters against board match](../figures/results/fig3_size_accuracy.png)
 
