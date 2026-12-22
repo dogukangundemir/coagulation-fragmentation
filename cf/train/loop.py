@@ -56,7 +56,7 @@ def evaluate_model(model, d, T, thresh=None, assert_strict_equals_exact=True):
 def _run_fingerprint(model, hp, T, seed, pos_weight):
     """Identity of a training run: model class, parameter names+shapes,
     hyperparameters, and the run-level arguments (T, seed, effective pos_weight)."""
-    return {
+    fingerprint = {
         "model_class": type(model).__name__,
         "param_shapes": sorted((n, tuple(p.shape)) for n, p in model.named_parameters()),
         "hyperparams": dict(hp),
@@ -64,6 +64,14 @@ def _run_fingerprint(model, hp, T, seed, pos_weight):
         "seed": seed,
         "pos_weight": float(pos_weight),
     }
+    # settings that change the computation without changing any parameter
+    # shape (e.g. attention_every, update rule); absent for default models,
+    # which keeps the fingerprints of earlier checkpoints valid
+    options = getattr(model, "variant_options", None)
+    options = options() if callable(options) else {}
+    if options:
+        fingerprint["model_options"] = dict(options)
+    return fingerprint
 
 
 def _fingerprint_mismatch(old, new):

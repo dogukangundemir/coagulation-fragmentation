@@ -17,7 +17,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from cf.models.variants import MODEL_SPECS  # noqa: E402
+from cf.models.variants import (ATTENTION_MODES, MODEL_SPECS,  # noqa: E402
+                                UPDATE_RULES, prepare_parameter_probe,
+                                variant_kwargs, variant_suffix)
 
 N_TRAIN = 900
 N_VAL = 100
@@ -74,19 +76,31 @@ def git_dirty(out):
     return None if status is None else bool(status)
 
 
-def make_model(name, hid):
+def make_model(name, hid, attention="none", attention_every=1, update="cf"):
     """CF variant `name` with hid channels and cross_kernel=True."""
     from cf.models.local_cf import CFNet
 
     if name not in MODEL_SPECS:
         raise ValueError("unknown model %r (allowed: %s)"
                          % (name, " ".join(sorted(MODEL_SPECS))))
-    return CFNet(hid=hid, cross_kernel=True, **MODEL_SPECS[name])
+    return CFNet(**model_kw(name, hid, attention, attention_every, update))
 
 
-def model_kw(name, hid):
-    """Keyword configuration recorded alongside every run."""
-    return dict(hid=hid, cross_kernel=True, **MODEL_SPECS[name])
+def model_kw(name, hid, attention="none", attention_every=1, update="cf"):
+    """Keyword configuration recorded alongside every run.
+
+    Attention / update settings appear only when they differ from the
+    defaults, so records of earlier runs keep their exact form.
+    """
+    return dict(hid=hid, cross_kernel=True, **MODEL_SPECS[name],
+                **variant_kwargs(attention, attention_every, update))
+
+
+def variant_of(cfg):
+    """(attention, attention_every, update) of a config; older configs
+    without these keys mean the local model with the reaction update."""
+    return (cfg.get("attention", "none"), int(cfg.get("attention_every", 1)),
+            cfg.get("update", "cf"))
 
 
 # ------------------------------------------------- dihedral8 train augmentation
@@ -186,7 +200,8 @@ def config_of(args):
                 max_minutes_per_seed=args.max_minutes_per_seed,
                 T_candidates=[int(t) for t in args.T_candidates],
                 n_train=N_TRAIN, n_val=N_VAL, split_seed=SPLIT_SEED,
-                augment=args.augment)
+                augment=args.augment, attention=args.attention,
+                attention_every=int(args.attention_every), update=args.update)
 
 
 def run_seed(model_name, seed, cfg, data, out_dir, verbose=True):
@@ -208,12 +223,16 @@ def run_seed(model_name, seed, cfg, data, out_dir, verbose=True):
     # its own checkpoint file / run_id and can never resume a plain run's
     # checkpoint (and vice versa)
     augment = cfg.get("augment", "none")
-    aug_sfx = "" if augment == "none" else "_" + augment
-    tag = "%s_seed%d%s" % (model_name, seed, aug_sfx)
+    run_sfx = "" if augment == "none" else "_" + augment
+    # the same holds for the attention mode, its step interval and the
+    # update rule: each non-default setting adds its own suffix
+    variant = variant_of(cfg)
+    run_sfx += variant_suffix(*variant)
+    tag = "%s_seed%d%s" % (model_name, seed, run_sfx)
     train_mod.HYPERPARAMS["epochs"] = int(cfg["epochs"])
     t_train = int(cfg["T_train"])
     T_cands = sorted(set(int(t) for t in cfg["T_candidates"]))
-    raw_model = make_model(model_name, cfg["hid"])
+    raw_model = make_model(model_name, cfg["hid"], *variant)
     n_raw = n_params(raw_model)
     # effective parameter count: entries with nonzero gradient on one real
     # training batch (dead weights, e.g. the discarded split head of
@@ -221,7 +240,11 @@ def run_seed(model_name, seed, cfg, data, out_dir, verbose=True):
     bs = train_mod.HYPERPARAMS["batch_size"]
     xb = data["train"].x[:bs].to(train_mod.DEVICE)
     yb = data["train"].y[:bs].to(train_mod.DEVICE)
-    n_eff = effective_n_params(make_model(model_name, cfg["hid"]), xb, yb, t_train)
+    # (the probe copy gets a nonzero attention output projection, otherwise
+    # the zero initialisation would hide the query / key / value weights)
+    n_eff = effective_n_params(
+        prepare_parameter_probe(make_model(model_name, cfg["hid"], *variant)),
+        xb, yb, t_train)
     density = float(data["train"].y.mean().item())
     pos_weight = (1.0 - density) / density
     if verbose:
@@ -230,8 +253,8 @@ def run_seed(model_name, seed, cfg, data, out_dir, verbose=True):
                  ", max %.1f min" % cfg["max_minutes_per_seed"]
                  if cfg["max_minutes_per_seed"] is not None else ""))
     model, hist = train_mod.train_model(
-        lambda: make_model(model_name, cfg["hid"]), T=t_train, seed=seed,
-        tag=model_name + aug_sfx, train_ds=data["train"], val_ds=data["val"],
+        lambda: make_model(model_name, cfg["hid"], *variant), T=t_train, seed=seed,
+        tag=model_name + run_sfx, train_ds=data["train"], val_ds=data["val"],
         pos_weight=pos_weight, results_dir=out_dir / "states",
         verbose=verbose, assert_strict_equals_exact=False,
         max_minutes=cfg["max_minutes_per_seed"],
@@ -250,7 +273,8 @@ def run_seed(model_name, seed, cfg, data, out_dir, verbose=True):
                                        assert_strict_equals_exact=False)
     return dict(
         model=model_name, seed=int(seed), status="done", tag=tag,
-        model_kw=model_kw(model_name, cfg["hid"]),
+        model_kw=model_kw(model_name, cfg["hid"], *variant),
+        attention=variant[0], attention_every=variant[1], update=variant[2],
         params_raw=int(n_raw), params_effective=int(n_eff),
         epochs_done=epochs_done, epochs_planned=int(cfg["epochs"]),
         stopped_early=bool(hist.get("stopped_early", False)),
@@ -309,7 +333,10 @@ def build_payload(cfg, dataset_sizes, runs, per_model, seconds_total):
     from cf.data.maze_hard import CONFIG
 
     # Older runs omitted the augmentation flag and used the original boards.
-    cfg = {"augment": "none", **cfg}
+    # Runs before the attention / update options are the local model with
+    # the reaction update.
+    cfg = {"augment": "none", "attention": "none", "attention_every": 1,
+           "update": "cf", **cfg}
     device = train_mod.DEVICE
     minutes = seconds_total / 60.0
     gpu_minutes = minutes if device.type == "cuda" else 0.0
@@ -339,11 +366,17 @@ def build_payload(cfg, dataset_sizes, runs, per_model, seconds_total):
                                           "checkpoint tag)"))),
                      verified_by="cf.data.maze_hard.validate_maze_hard"),
         model=dict(cls="cf.models.local_cf.CFNet", model=cfg["model"],
+                   attention=cfg["attention"],
+                   attention_every=int(cfg["attention_every"]),
+                   update=cfg["update"],
                    params_note=("params_raw / params_effective per run: raw "
-                                "counts all weights, effective counts the "
-                                "entries with nonzero gradient on one "
-                                "training batch"),
-                   variants={cfg["model"]: model_kw(cfg["model"], cfg["hid"])}),
+                                "counts all weights (attention projections "
+                                "included), effective counts the entries "
+                                "with nonzero gradient on one training "
+                                "batch (measured with a nonzero attention "
+                                "output projection)"),
+                   variants={cfg["model"]: model_kw(cfg["model"], cfg["hid"],
+                                                    *variant_of(cfg))}),
         training=dict(epochs_planned=int(cfg["epochs"]),
                       T_train=int(cfg["T_train"]),
                       max_minutes_per_seed=cfg["max_minutes_per_seed"],
@@ -402,6 +435,16 @@ def render_summary(payload):
                   "augment=%s: every train maze expanded with all 8 "
                   "dihedral symmetries of the square grid, val/test "
                   "untouched" % cfg["augment"])
+    attention = cfg.get("attention", "none")
+    every = int(cfg.get("attention_every", 1))
+    update = cfg.get("update", "cf")
+    attention_phrase = (
+        "none (local rate network)" if attention == "none" else
+        "%s, applied %s" % (attention, "every step" if every == 1
+                            else "every %d steps" % every))
+    update_phrase = (
+        "cf (reaction update, mass conserved)" if update == "cf" else
+        "%s (rate output added to the state, mass NOT conserved)" % update)
     lines = []
     lines.append("# CF family on the hard mazes: results")
     lines.append("")
@@ -423,6 +466,9 @@ def render_summary(payload):
                      if cfg["max_minutes_per_seed"] is not None
                      else "no wall-clock cap"),
                     payload["dataset"]["n_test"], cfg["T_candidates"]))
+    lines.append("")
+    lines.append("Rate-network attention: %s. Update rule: %s."
+                 % (attention_phrase, update_phrase))
     lines.append("")
     lines.append("[Metric definitions](results.json). **board match** = predicted cells "
                  "equal the reference solution cell-for-cell (cf.eval.metrics "
@@ -535,7 +581,22 @@ def parse_args(argv=None):
                          "val/test untouched; augmented runs carry their own "
                          "checkpoint tag/run_id and never resume a "
                          "non-augmented checkpoint")
-    return ap.parse_args(argv)
+    ap.add_argument("--attention", choices=ATTENTION_MODES, default="none",
+                    help="global self-attention inside the rate network "
+                         "(default: none). coarse: 3x3 block tokens; axial: "
+                         "rows then columns; full: all cells. Runs with "
+                         "attention carry their own checkpoint tag/run_id")
+    ap.add_argument("--attention-every", type=int, default=1, metavar="N",
+                    help="apply the attention only on steps with "
+                         "step_index %% N == 0 (default: 1, every step)")
+    ap.add_argument("--update", choices=UPDATE_RULES, default="cf",
+                    help="state update rule (default: cf). residual adds "
+                         "the rate-network output to the state directly: "
+                         "the control without mass conservation")
+    args = ap.parse_args(argv)
+    if args.attention_every < 1:
+        ap.error("--attention-every must be at least 1")
+    return args
 
 
 def main(argv=None):
@@ -549,6 +610,9 @@ def main(argv=None):
     data = load_data(cfg["n_train"], cfg["n_val"], cfg["split_seed"],
                      cfg["augment"])
     dataset_sizes = {k: len(v) for k, v in data.items()}
+    print("model %s, attention=%s (every %d step(s)), update=%s"
+          % (cfg["model"], cfg["attention"], cfg["attention_every"],
+             cfg["update"]))
     out_dir = Path(cfg["out"])
     out_dir.mkdir(parents=True, exist_ok=True)
     runs = {}

@@ -11,6 +11,7 @@ All scripts are run from the repository root. Install once with `pip install -e 
 | [3. CF families](#3-cf-families-ladder-and-transport) | curriculum, Maze-hard | ladder, transport | `scripts/train_ladder.py`, `scripts/eval_transport_*.py` |
 | [4. Maze-hard](#4-maze-hard) | Maze-hard 30x30 | small and big CF-A and WONN | `scripts/run_maze_hard.py` |
 | [5. Voting and ablation evaluations](#5-voting-and-ablation-evaluations) | curriculum | trained CF vs transport | `scripts/eval_voting.py`, `scripts/eval_x1_x6.py` |
+| [6. Milestone 3: global attention and seeds](#6-milestone-3-global-attention-and-seeds) | Maze-hard 30x30 | small CF-A with attention, residual-update control | `scripts/run_maze_hard.py` |
 
 ## 1. Milestone 1 prototype
 
@@ -135,3 +136,43 @@ Both are evaluation only and use trained CF-WallAware checkpoints from the curri
 **Figures.** [voting](../figures/experiments/voting/README.md), [a_vs_d](../figures/experiments/a_vs_d/README.md) (the X1/X6 results) and [commitment](../figures/experiments/commitment/README.md), which shows how the path probability develops over the steps on single mazes.
 
 ![Voting accuracy against the number of random starts](../figures/experiments/voting/accuracy_vs_K.png)
+
+## 6. Milestone 3: global attention and seeds
+
+**Goal.** Three open questions about small CF-A on Maze-hard: how large the spread over training seeds is, whether information that crosses the grid in one step helps (the local model moves it only 2 cells per step), and whether the reaction update itself matters.
+
+**Models.** All options belong to `CFNet` and to `scripts/run_maze_hard.py`; the defaults reproduce the model of section 4.
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `--attention` | `none` (default), `coarse`, `axial`, `full` | Single-head self-attention between the two rate convolutions, h <- h + Attention(h). `coarse` averages the free cells of every 3x3 block (30x30 gives 100 tokens), attends over the blocks and copies the result back to the cells. `axial` attends along rows, then along columns. `full` attends over all 900 cells. Walls are never attended to and receive nothing. |
+| `--attention-every N` | integer, default 1 | Attention is applied only on steps whose index is a multiple of N. |
+| `--update` | `cf` (default), `residual` | `residual` adds the output of the same rate network to the state directly. Mass is not conserved and the state may turn negative; this is the control for the reaction update. |
+
+Attention changes only the rate logits, so mass conservation and non-negativity stay exact in every `cf` run. Positions are fixed sinusoidal tables, and the output projection starts at zero, so training starts from the local model. Attention adds 4 hid^2 + 3 hid weights (1,072 at 16 channels: 11,249 stored and 6,961 effective, against 10,177 and 5,889 without). The residual control has the same stored and effective counts as the model it is compared with.
+
+Parameter counts for other widths, and the width closest to a target size:
+
+```bash
+python -m cf.models.variants --hid 16 --match-stored 10177
+```
+
+**Data.** Maze-hard with the split of section 4.
+
+**How to run.** Seeds, attention and the update control, each on top of the small-model command of section 4:
+
+```bash
+# seed spread of the local model
+python scripts/run_maze_hard.py --hid 16 --epochs 9000 --T-train 96 --seeds 1 2 3 4 \
+  --T-candidates 48 64 96 128 192 256 --out runs/m3_local
+# global attention (also: --attention axial, --attention full, --attention-every 4)
+python scripts/run_maze_hard.py --hid 16 --epochs 9000 --T-train 96 --seeds 1 2 3 4 \
+  --T-candidates 48 64 96 128 192 256 --attention coarse --out runs/m3_coarse
+# control without the reaction update
+python scripts/run_maze_hard.py --hid 16 --epochs 9000 --T-train 96 --seeds 1 2 3 4 \
+  --T-candidates 48 64 96 128 192 256 --update residual --out runs/m3_residual
+```
+
+Every non-default setting is part of the checkpoint name and of the run fingerprint (`_attn-coarse`, `_every4`, `_residual`), so runs with different settings never resume each other. Use one `--out` folder per configuration: `results.json` and `summary.md` are rewritten by every invocation. The residual update is not bounded, so its first training steps start from a much larger loss than the CF update; watch the first epochs of such runs. For an equal-size comparison, lower `--hid` of the attention runs to 15 (9,946 stored and 6,166 effective weights).
+
+**Main result.** Not run yet.
